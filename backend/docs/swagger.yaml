@@ -1,0 +1,1473 @@
+basePath: /
+definitions:
+  dto.LoginRequest:
+    properties:
+      email:
+        example: admin@example.com
+        type: string
+      password:
+        example: admin123
+        type: string
+    required:
+    - email
+    - password
+    type: object
+  dto.LoginResponse:
+    properties:
+      message:
+        example: login successful
+        type: string
+      token:
+        example: eyJhbGciOiJIUzI1NiI...
+        type: string
+      user:
+        $ref: '#/definitions/dto.UserResponse'
+    type: object
+  dto.RegisterRequest:
+    properties:
+      email:
+        example: john@example.com
+        type: string
+      name:
+        example: John Doe
+        type: string
+      password:
+        example: password123
+        type: string
+    required:
+    - email
+    - name
+    - password
+    type: object
+  dto.UserResponse:
+    properties:
+      email:
+        example: john@example.com
+        type: string
+      id:
+        example: 1
+        type: integer
+      is_verified:
+        example: true
+        type: boolean
+      name:
+        example: John Doe
+        type: string
+      role:
+        example: user
+        type: string
+      verification_status:
+        example: approved
+        type: string
+    type: object
+  dto.VerifyKTPResponse:
+    properties:
+      message:
+        example: OCR completed successfully
+        type: string
+      nik:
+        example: "3201234567890001"
+        type: string
+      token:
+        example: eyJhbGciOiJIUzI1NiI...
+        type: string
+      user:
+        $ref: '#/definitions/dto.UserResponse'
+    type: object
+  models.Animal:
+    properties:
+      age:
+        type: integer
+      body:
+        type: string
+      color:
+        type: string
+      created_at:
+        type: string
+      deleted_at:
+        type: string
+      height:
+        type: number
+      id:
+        type: integer
+      imageUrl:
+        type: string
+      name:
+        type: string
+      price:
+        type: number
+      stock:
+        type: integer
+      type:
+        type: string
+      updated_at:
+        type: string
+      weight:
+        type: number
+    type: object
+  models.Chat:
+    properties:
+      created_at:
+        type: string
+      id:
+        type: integer
+      image_url:
+        type: string
+      is_read:
+        type: boolean
+      message:
+        type: string
+      order:
+        $ref: '#/definitions/models.Order'
+      order_id:
+        description: NULL untuk chat umum
+        type: integer
+      receiver:
+        $ref: '#/definitions/models.User'
+      receiver_id:
+        type: integer
+      sender:
+        allOf:
+        - $ref: '#/definitions/models.User'
+        description: Relations (optional)
+      sender_id:
+        type: integer
+    type: object
+  models.Order:
+    properties:
+      created_at:
+        type: string
+      id:
+        type: integer
+      order_items:
+        items:
+          $ref: '#/definitions/models.OrderItem'
+        type: array
+      status:
+        $ref: '#/definitions/models.OrderStatus'
+      total_amount:
+        description: Gorm:"-" berarti tidak disimpan di DB
+        type: number
+      updated_at:
+        type: string
+      user:
+        allOf:
+        - $ref: '#/definitions/models.User'
+        description: TAMBAHKAN
+      user_id:
+        type: integer
+    type: object
+  models.OrderItem:
+    properties:
+      animal:
+        $ref: '#/definitions/models.Animal'
+      animal_id:
+        type: integer
+      created_at:
+        type: string
+      deleted_at:
+        type: string
+      id:
+        type: integer
+      order_id:
+        type: integer
+      quantity:
+        type: integer
+      updated_at:
+        type: string
+    type: object
+  models.OrderStatus:
+    enum:
+    - pending
+    - accepted
+    - rejected
+    - cancelled
+    type: string
+    x-enum-varnames:
+    - Pending
+    - Accepted
+    - Rejected
+    - Cancelled
+  models.User:
+    properties:
+      created_at:
+        type: string
+      deleted_at:
+        type: string
+      email:
+        type: string
+      id:
+        type: integer
+      is_verified:
+        type: boolean
+      ktp_url:
+        type: string
+      name:
+        type: string
+      nik:
+        type: string
+      password:
+        type: string
+      role:
+        type: string
+      updated_at:
+        type: string
+      verification_status:
+        description: pending, approved, rejected
+        type: string
+    type: object
+host: localhost:8080
+info:
+  contact:
+    email: support@heawant.com
+    name: API Support
+  description: API Documentation for HeaWant Kurban Platform - A comprehensive qurban/kurban
+    ordering and management system
+  license:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+  termsOfService: http://swagger.io/terms/
+  title: HeaWant - Kurban Backend API
+  version: "1.0"
+paths:
+  /admin/animals:
+    post:
+      consumes:
+      - application/json
+      description: Create a new animal (Admin only)
+      parameters:
+      - description: Animal Data
+        in: body
+        name: animal
+        required: true
+        schema:
+          $ref: '#/definitions/models.Animal'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.Animal'
+      security:
+      - BearerAuth: []
+      summary: Create a new animal
+      tags:
+      - Animals
+  /admin/animals/{id}:
+    delete:
+      consumes:
+      - application/json
+      description: Delete an animal from the system (Admin only)
+      parameters:
+      - description: Animal ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            properties:
+              message:
+                type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Delete an animal
+      tags:
+      - Animals
+    put:
+      consumes:
+      - application/json
+      description: Update animal information (Admin only)
+      parameters:
+      - description: Animal ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Animal Data
+        in: body
+        name: animal
+        required: true
+        schema:
+          $ref: '#/definitions/models.Animal'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.Animal'
+        "404":
+          description: Not Found
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Update an animal
+      tags:
+      - Animals
+  /admin/chats:
+    get:
+      consumes:
+      - application/json
+      description: Get list of all users who have sent messages (Admin only)
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            properties:
+              data:
+                items:
+                  properties:
+                    user_email:
+                      type: string
+                    user_id:
+                      type: integer
+                    user_name:
+                      type: string
+                  type: object
+                type: array
+              success:
+                type: boolean
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Get list of users who have chatted
+      tags:
+      - Admin - Chat
+  /admin/chats/reply:
+    post:
+      consumes:
+      - multipart/form-data
+      description: Send a reply message from admin to a user (with optional image
+        and order reference)
+      parameters:
+      - description: User ID
+        in: formData
+        name: user_id
+        required: true
+        type: string
+      - description: Message text
+        in: formData
+        name: message
+        required: true
+        type: string
+      - description: Order ID (optional)
+        in: formData
+        name: order_id
+        type: string
+      - description: Image attachment (optional)
+        in: formData
+        name: image
+        type: file
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            properties:
+              data:
+                $ref: '#/definitions/models.Chat'
+              success:
+                type: boolean
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Admin reply to user
+      tags:
+      - Admin - Chat
+  /admin/chats/user/{userId}:
+    get:
+      consumes:
+      - application/json
+      description: Get all chat messages between admin and a specific user (Admin
+        only)
+      parameters:
+      - description: User ID
+        in: path
+        name: userId
+        required: true
+        type: string
+      - description: Order ID (optional filter)
+        in: query
+        name: order_id
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            properties:
+              data:
+                items:
+                  $ref: '#/definitions/models.Chat'
+                type: array
+              success:
+                type: boolean
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Get chat messages with a specific user
+      tags:
+      - Admin - Chat
+  /admin/ktp/{id}/approve:
+    patch:
+      consumes:
+      - application/json
+      description: Approve a user's KTP verification (Admin only)
+      parameters:
+      - description: User ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            properties:
+              message:
+                type: string
+              success:
+                type: boolean
+              user:
+                properties:
+                  email:
+                    type: string
+                  id:
+                    type: integer
+                  is_verified:
+                    type: boolean
+                  name:
+                    type: string
+                  verification_status:
+                    type: string
+                type: object
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Approve KTP verification
+      tags:
+      - KTP Verification
+  /admin/ktp/{id}/reject:
+    patch:
+      consumes:
+      - application/json
+      description: Reject a user's KTP verification with optional reason (Admin only)
+      parameters:
+      - description: User ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Rejection Reason
+        in: body
+        name: reason
+        schema:
+          properties:
+            reason:
+              type: string
+          type: object
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            properties:
+              message:
+                type: string
+              reason:
+                type: string
+              success:
+                type: boolean
+              user:
+                properties:
+                  email:
+                    type: string
+                  id:
+                    type: integer
+                  is_verified:
+                    type: boolean
+                  name:
+                    type: string
+                  verification_status:
+                    type: string
+                type: object
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Reject KTP verification
+      tags:
+      - KTP Verification
+  /admin/ktp/pending:
+    get:
+      consumes:
+      - application/json
+      description: Get list of users with pending KTP verification status (Admin only)
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            properties:
+              data:
+                items:
+                  properties:
+                    created_at:
+                      type: string
+                    email:
+                      type: string
+                    id:
+                      type: integer
+                    ktp_url:
+                      type: string
+                    name:
+                      type: string
+                    verification_status:
+                      type: string
+                  type: object
+                type: array
+              success:
+                type: boolean
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Get pending KTP verifications
+      tags:
+      - KTP Verification
+  /admin/orders:
+    get:
+      consumes:
+      - application/json
+      description: Get list of all orders with user and item details (Admin only)
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            properties:
+              data:
+                items:
+                  type: object
+                type: array
+              message:
+                type: string
+              total:
+                type: integer
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Get all orders
+      tags:
+      - Admin - Orders
+  /admin/orders/{id}:
+    get:
+      consumes:
+      - application/json
+      description: Get detailed information about a specific order (Admin only)
+      parameters:
+      - description: Order ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            properties:
+              data:
+                type: object
+              message:
+                type: string
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Get order detail
+      tags:
+      - Admin - Orders
+  /admin/orders/{id}/accept:
+    patch:
+      consumes:
+      - application/json
+      description: Accept a pending order (Admin only)
+      parameters:
+      - description: Order ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            properties:
+              data:
+                properties:
+                  id:
+                    type: integer
+                  status:
+                    type: string
+                type: object
+              message:
+                type: string
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            properties:
+              current_status:
+                type: string
+              error:
+                type: string
+              message:
+                type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Accept an order
+      tags:
+      - Admin - Orders
+  /admin/orders/{id}/reject:
+    patch:
+      consumes:
+      - application/json
+      description: Reject a pending order and restore animal stock (Admin only)
+      parameters:
+      - description: Order ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            properties:
+              data:
+                properties:
+                  id:
+                    type: integer
+                  status:
+                    type: string
+                type: object
+              message:
+                type: string
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            properties:
+              current_status:
+                type: string
+              error:
+                type: string
+              message:
+                type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Reject an order
+      tags:
+      - Admin - Orders
+  /animals:
+    get:
+      consumes:
+      - application/json
+      description: Get a list of all available animals for qurban
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/models.Animal'
+            type: array
+      summary: Get all animals
+      tags:
+      - Animals
+  /animals/{id}:
+    get:
+      consumes:
+      - application/json
+      description: Get detailed information about a specific animal
+      parameters:
+      - description: Animal ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.Animal'
+        "404":
+          description: Not Found
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+      summary: Get animal by ID
+      tags:
+      - Animals
+  /chat:
+    post:
+      consumes:
+      - multipart/form-data
+      description: Send a chat message to admin (with optional image and order reference)
+      parameters:
+      - description: Order ID (optional)
+        in: formData
+        name: order_id
+        type: string
+      - description: Message text
+        in: formData
+        name: message
+        required: true
+        type: string
+      - description: Image attachment (optional)
+        in: formData
+        name: image
+        type: file
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            properties:
+              data:
+                $ref: '#/definitions/models.Chat'
+              success:
+                type: boolean
+            type: object
+        "403":
+          description: Forbidden
+          schema:
+            properties:
+              message:
+                type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            properties:
+              message:
+                type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Send a chat message
+      tags:
+      - Chat
+  /chat/order/{order_id}:
+    get:
+      consumes:
+      - application/json
+      description: Get all chat messages for a specific order or general chat (order_id=0)
+      parameters:
+      - description: Order ID (use 0 for general chat)
+        in: path
+        name: order_id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            properties:
+              data:
+                items:
+                  $ref: '#/definitions/models.Chat'
+                type: array
+              success:
+                type: boolean
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Get chat messages by order
+      tags:
+      - Chat
+  /ktp/submit:
+    post:
+      consumes:
+      - multipart/form-data
+      description: Upload KTP image for admin verification (authenticated users only)
+      parameters:
+      - description: KTP Image
+        in: formData
+        name: ktp
+        required: true
+        type: file
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            properties:
+              message:
+                type: string
+              user:
+                properties:
+                  email:
+                    type: string
+                  id:
+                    type: integer
+                  ktp_url:
+                    type: string
+                  name:
+                    type: string
+                  verification_status:
+                    type: string
+                type: object
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Submit KTP for verification
+      tags:
+      - KTP Verification
+  /login:
+    post:
+      consumes:
+      - application/json
+      description: Authenticate a user and return a JWT token
+      parameters:
+      - description: Login Credentials
+        in: body
+        name: credentials
+        required: true
+        schema:
+          $ref: '#/definitions/dto.LoginRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.LoginResponse'
+        "400":
+          description: Bad Request
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+        "403":
+          description: Forbidden
+          schema:
+            properties:
+              error:
+                type: string
+              message:
+                type: string
+              verification_status:
+                type: string
+            type: object
+      summary: User login
+      tags:
+      - Authentication
+  /orders:
+    post:
+      consumes:
+      - application/json
+      description: Create a new qurban order for an animal
+      parameters:
+      - description: Order Data
+        in: body
+        name: order
+        required: true
+        schema:
+          properties:
+            animal_id:
+              type: integer
+            quantity:
+              type: integer
+          type: object
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            properties:
+              message:
+                type: string
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Create a new order
+      tags:
+      - Orders
+  /orders/{id}:
+    get:
+      consumes:
+      - application/json
+      description: Get detailed information about a specific order for the current
+        user
+      parameters:
+      - description: Order ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            properties:
+              data:
+                $ref: '#/definitions/models.Order'
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Get order detail
+      tags:
+      - Orders
+  /orders/cancel/{id}:
+    put:
+      consumes:
+      - application/json
+      description: Cancel a pending order and restore the animal stock
+      parameters:
+      - description: Order ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            properties:
+              message:
+                type: string
+              order:
+                properties:
+                  id:
+                    type: integer
+                  status:
+                    type: string
+                type: object
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Cancel an order
+      tags:
+      - Orders
+  /orders/me:
+    get:
+      consumes:
+      - application/json
+      description: Get all orders for the current authenticated user
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/models.Order'
+            type: array
+      security:
+      - BearerAuth: []
+      summary: Get my orders
+      tags:
+      - Orders
+  /profile:
+    get:
+      consumes:
+      - application/json
+      description: Get the profile of the currently authenticated user
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            properties:
+              createdAt:
+                type: string
+              email:
+                type: string
+              id:
+                type: integer
+              name:
+                type: string
+              role:
+                type: string
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Get current user profile
+      tags:
+      - Profile
+    put:
+      consumes:
+      - application/json
+      description: Update the profile of the currently authenticated user
+      parameters:
+      - description: Profile Update Data
+        in: body
+        name: profile
+        required: true
+        schema:
+          properties:
+            email:
+              type: string
+            name:
+              type: string
+          type: object
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            properties:
+              message:
+                type: string
+              user:
+                properties:
+                  email:
+                    type: string
+                  id:
+                    type: integer
+                  name:
+                    type: string
+                  role:
+                    type: string
+                type: object
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+        "401":
+          description: Unauthorized
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+      security:
+      - BearerAuth: []
+      summary: Update user profile
+      tags:
+      - Profile
+  /register:
+    post:
+      consumes:
+      - application/json
+      description: Register a new user account (KTP verification required after registration)
+      parameters:
+      - description: User Registration Data
+        in: body
+        name: user
+        required: true
+        schema:
+          $ref: '#/definitions/dto.RegisterRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.LoginResponse'
+        "400":
+          description: Bad Request
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+      summary: Register a new user
+      tags:
+      - Authentication
+  /register-with-ktp:
+    post:
+      consumes:
+      - multipart/form-data
+      description: Register a new user with KTP verification in one step using OCR
+      parameters:
+      - description: User Name
+        in: formData
+        name: name
+        required: true
+        type: string
+      - description: Email
+        in: formData
+        name: email
+        required: true
+        type: string
+      - description: Password
+        in: formData
+        name: password
+        required: true
+        type: string
+      - description: KTP Image
+        in: formData
+        name: ktp
+        required: true
+        type: file
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.VerifyKTPResponse'
+        "400":
+          description: Bad Request
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+        "409":
+          description: Conflict
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+      summary: Register with KTP (One-Step)
+      tags:
+      - Authentication
+  /verify-ktp/{id}:
+    post:
+      consumes:
+      - multipart/form-data
+      description: Upload and verify KTP using OCR for an existing user
+      parameters:
+      - description: User ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: KTP Image
+        in: formData
+        name: ktp
+        required: true
+        type: file
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.VerifyKTPResponse'
+        "400":
+          description: Bad Request
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+        "409":
+          description: Conflict
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+        "422":
+          description: Unprocessable Entity
+          schema:
+            properties:
+              error:
+                type: string
+            type: object
+      summary: Verify KTP for existing user
+      tags:
+      - Authentication
+securityDefinitions:
+  BearerAuth:
+    description: 'Masukkan token JWT Anda. Format: "Bearer {token}"'
+    in: header
+    name: Authorization
+    type: apiKey
+swagger: "2.0"
