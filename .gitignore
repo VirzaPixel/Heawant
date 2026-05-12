@@ -1,25 +1,59 @@
 # =============================================================================
-#  HEAWANT PROJECT - .gitignore
-#  Stack: Go (Gin, GORM, Swagger) + Flutter (Android, iOS, Web, Windows, Linux, macOS)
+#  HEAWANT PROJECT - "NUCLEAR" SECURE .gitignore
+#  Objective: Zero-leak policy for credentials, binaries, and local configs.
 # =============================================================================
 
-
-# =============================================================================
-#  GLOBAL / UMUM
-# =============================================================================
-
-# File environment (berisi kredensial / secrets)
+# -----------------------------------------------------------------------------
+#  1. SECURITY & SECRETS (Highest Priority)
+# -----------------------------------------------------------------------------
+# Environment variables (Never commit these!)
 .env
 .env.*
 *.env
+.venv
+env/
+venv/
+ENV/
+# Exception: Allow example files
 !.env.example
 
-# File log
-*.log
-logs/
-*.log.*
+# Private Keys, Certificates, and Keystores
+*.pem
+*.key
+*.pub
+*.p12
+*.pfx
+*.crt
+*.csr
+*.der
+*.jks
+*.keystore
+*.gpg
+id_rsa*
+id_ed25519*
 
-# File sementara OS
+# Cloud & Service Credentials (AWS, Google, Firebase, etc.)
+.aws/
+.gcloud/
+.firebase/
+.serverless/
+.terraform/
+*.tfstate*
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
+google-services.json
+GoogleService-Info.plist
+
+# Git & NPM/Yarn Secrets
+.netrc
+.npmrc
+.yarnrc
+.pnpm-debug.log*
+
+# -----------------------------------------------------------------------------
+#  2. GLOBAL / OS / SYSTEM
+# -----------------------------------------------------------------------------
 .DS_Store
 .DS_Store?
 ._*
@@ -28,29 +62,38 @@ logs/
 ehthumbs.db
 Thumbs.db
 desktop.ini
-
-# Editor & IDE
-.vscode/
-.idea/
-*.iml
-*.suo
-*.ntvs*
-*.njsproj
-*.sln
-*.sw?
+$RECYCLE.BIN/
+*.bak
+*.tmp
+*.temp
 *.swp
-*.swo
 *~
 
-# Folder info/dokumentasi private
-Info/
+# -----------------------------------------------------------------------------
+#  3. EDITORS & IDEs (Clean Workspace)
+# -----------------------------------------------------------------------------
+.vscode/
+!.vscode/extensions.json
+!.vscode/settings.json
+!.vscode/launch.json
+# Note: Keep launch/settings only if they don't contain secrets. 
+# If they do, comment out the "!" lines above.
 
+.idea/
+*.iml
+*.iws
+*.ipr
+.project
+.classpath
+.settings/
+*.sublime-project
+*.sublime-workspace
+.history/
 
-# =============================================================================
-#  GO BACKEND  (backend/)
-# =============================================================================
-
-# Binary / executable hasil build
+# -----------------------------------------------------------------------------
+#  4. BACKEND (GO / GIN)
+# -----------------------------------------------------------------------------
+# Binaries and Executables
 backend/*.exe
 backend/*.out
 backend/*.bin
@@ -58,136 +101,102 @@ backend/server
 backend/main
 backend/cleanup
 backend/seed_animals
+bin/
 *.exe
-*.out
-*.bin
+*.dll
+*.so
+*.dylib
 
-# Folder uploads (file yang diupload user — jangan di-commit)
-backend/uploads/
-
-# Folder vendor (jika menggunakan go mod vendor)
+# Dependency & Cache
 backend/vendor/
-
-# Cache Go
 backend/.cache/
+go.sum
+# Note: go.sum is usually committed, but some security-heavy repos ignore it 
+# and rely on go mod verify. Default is to keep it (uncomment if you want to ignore).
+# go.sum
 
-# Output test coverage
+# Testing & Coverage
 *.test
 *.cover
 coverage.out
 coverage.html
 coverage/
 
-# Swagger generated files (bisa di-regenerate dengan `swag init`)
-# Hapus komentar di bawah jika ingin mengignore docs swagger:
-# backend/docs/
-
-# File profiling Go
-cpu.prof
-mem.prof
-*.pprof
-
-# SQLite database lokal (jika ada)
+# Database & Storage
 *.db
 *.sqlite
 *.sqlite3
+backend/uploads/
+backend/data/
+/data/
 
+# -----------------------------------------------------------------------------
+#  5. FRONTEND (FLUTTER / DART)
+# -----------------------------------------------------------------------------
+# Dart & Flutter internals
+**/.dart_tool/
+**/.flutter-plugins
+**/.flutter-plugins-dependencies
+**/.packages
+**/.metadata
+**/build/
+**/pubspec.lock
+# ^ For apps, pubspec.lock is usually committed. For libraries, it's ignored.
+# For high security, some teams ignore it to force fresh dependency resolution.
 
-# =============================================================================
-#  FLUTTER FRONTEND  (frontend/flutter_heawant/)
-# =============================================================================
+# Android specific
+**/android/.gradle/
+**/android/local.properties
+**/android/key.properties
+**/android/app/google-services.json
+**/android/app/*.keystore
+**/android/app/*.jks
+**/android/app/*.gpg
+**/android/GeneratedPluginRegistrant.java
+**/android/captures/
+**/android/.externalNativeBuild/
+**/android/.cxx/
 
-# Folder build Flutter
-frontend/flutter_heawant/build/
+# iOS / macOS specific
+**/ios/.symlinks/
+**/ios/Pods/
+**/ios/Podfile.lock
+**/ios/Flutter/Generated.xcconfig
+**/ios/Flutter/flutter_export_environment.sh
+**/ios/Runner/GoogleService-Info.plist
+**/ios/Runner/Secrets.swift
+**/macos/Pods/
+**/macos/Podfile.lock
+**/macos/Flutter/ephemeral/
 
-# Dart tool cache
-frontend/flutter_heawant/.dart_tool/
+# Windows / Linux specific
+**/windows/flutter/generated_*
+**/linux/flutter/generated_*
+*.CMakeCache.txt
+**/CMakeFiles/
+**/windows/out/
+**/linux/out/
 
-# Flutter plugin metadata (auto-generated)
-frontend/flutter_heawant/.flutter-plugins
-frontend/flutter_heawant/.flutter-plugins-dependencies
+# -----------------------------------------------------------------------------
+#  6. DOCKER & DEPLOYMENT
+# -----------------------------------------------------------------------------
+docker-compose.override.yml
+dump.rdb
+.docker/
 
-# File packages (auto-generated oleh `flutter pub get`)
-frontend/flutter_heawant/.packages
+# -----------------------------------------------------------------------------
+#  7. LOGS & REPORTS
+# -----------------------------------------------------------------------------
+/logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+lerna-debug.log*
 
-# File IntelliJ/Android Studio
-frontend/flutter_heawant/.idea/
-frontend/flutter_heawant/*.iml
-
-# Folder generated oleh IDE
-frontend/flutter_heawant/.vscode/
-
-# File metadata Flutter
-frontend/flutter_heawant/.metadata
-
-# Android
-frontend/flutter_heawant/android/.gradle/
-frontend/flutter_heawant/android/local.properties
-frontend/flutter_heawant/android/key.properties
-frontend/flutter_heawant/android/app/google-services.json
-frontend/flutter_heawant/android/app/debug.keystore
-frontend/flutter_heawant/android/app/release.keystore
-frontend/flutter_heawant/android/app/upload-keystore.jks
-frontend/flutter_heawant/android/app/*.jks
-frontend/flutter_heawant/android/app/*.keystore
-frontend/flutter_heawant/android/captures/
-frontend/flutter_heawant/android/.externalNativeBuild/
-frontend/flutter_heawant/android/.cxx/
-frontend/flutter_heawant/android/GeneratedPluginRegistrant.java
-
-# iOS
-frontend/flutter_heawant/ios/.symlinks/
-frontend/flutter_heawant/ios/Flutter/flutter_export_environment.sh
-frontend/flutter_heawant/ios/Flutter/Generated.xcconfig
-frontend/flutter_heawant/ios/Flutter/App.framework/
-frontend/flutter_heawant/ios/Flutter/Flutter.framework/
-frontend/flutter_heawant/ios/Flutter/Flutter.podspec
-frontend/flutter_heawant/ios/Pods/
-frontend/flutter_heawant/ios/Podfile.lock
-frontend/flutter_heawant/ios/*.xcworkspace/xcuserdata/
-frontend/flutter_heawant/ios/Runner.xcworkspace/xcshareddata/
-frontend/flutter_heawant/ios/GoogleService-Info.plist
-
-# macOS
-frontend/flutter_heawant/macos/.symlinks/
-frontend/flutter_heawant/macos/Flutter/GeneratedPluginRegistrant.swift
-frontend/flutter_heawant/macos/Flutter/Flutter-Debug.xcconfig
-frontend/flutter_heawant/macos/Flutter/Flutter-Release.xcconfig
-frontend/flutter_heawant/macos/Pods/
-frontend/flutter_heawant/macos/Podfile.lock
-
-# Windows
-frontend/flutter_heawant/windows/flutter/generated_plugin_registrant.cc
-frontend/flutter_heawant/windows/flutter/generated_plugin_registrant.h
-frontend/flutter_heawant/windows/flutter/generated_plugins.cmake
-frontend/flutter_heawant/windows/CMakeCache.txt
-frontend/flutter_heawant/windows/CMakeFiles/
-
-# Linux
-frontend/flutter_heawant/linux/flutter/generated_plugin_registrant.cc
-frontend/flutter_heawant/linux/flutter/generated_plugin_registrant.h
-frontend/flutter_heawant/linux/flutter/generated_plugins.cmake
-frontend/flutter_heawant/linux/CMakeCache.txt
-frontend/flutter_heawant/linux/CMakeFiles/
-
-# Web (file yang ter-generate, bukan source)
-frontend/flutter_heawant/web/index.html.bak
-
-# pubspec.lock — opsional: biasanya di-commit untuk reproducible builds
-# Hapus komentar di bawah jika tidak ingin commit pubspec.lock:
-# frontend/flutter_heawant/pubspec.lock
-
-# Generated code (jika menggunakan build_runner / freezed / json_serializable)
-# frontend/flutter_heawant/lib/**/*.g.dart
-# frontend/flutter_heawant/lib/**/*.freezed.dart
-# frontend/flutter_heawant/lib/**/*.mocks.dart
-
-
-# =============================================================================
-#  GIT
-# =============================================================================
-
-# Patch files
-*.patch
-*.orig
-*.rej
+# -----------------------------------------------------------------------------
+#  8. PROJECT SPECIFIC
+# -----------------------------------------------------------------------------
+/setup/
+/Info/
+/docs/site/

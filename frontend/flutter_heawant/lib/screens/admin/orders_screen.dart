@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import '../../data/services/api_service.dart';
+import 'package:provider/provider.dart';
+import '../../providers/admin_provider.dart';
 import '../../data/models/order_model.dart';
 import 'order_detail_screen.dart';
 
@@ -11,44 +12,32 @@ class OrdersScreen extends StatefulWidget {
 }
 
 class _OrdersScreenState extends State<OrdersScreen> {
-  final ApiService _api = ApiService();
-  List<OrderModel> _orders = [];
-  bool _loading = false;
-  String? _error;
   OrderStatus _selectedFilter = OrderStatus.pending;
 
   @override
   void initState() {
     super.initState();
-    _loadOrders();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _loadOrders();
+    });
   }
 
   Future<void> _loadOrders() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
-    try {
-      final orders = await _api.getAdminOrders();
-      orders.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-      setState(() => _orders = orders);
-    } catch (e) {
-      print('Error load orders: $e');
-      setState(() => _error = 'Gagal memuat data order');
-    }
-    setState(() => _loading = false);
+    final adminProvider = Provider.of<AdminProvider>(context, listen: false);
+    await adminProvider.fetchAdminOrders();
   }
 
   Future<void> _acceptOrder(int id) async {
     try {
-      await _api.acceptOrder(id);
+      final adminProvider = Provider.of<AdminProvider>(context, listen: false);
+      await adminProvider.acceptOrder(id);
+      
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Order berhasil diterima'),
           backgroundColor: Color(0xFF4CAF50), // Green
         ),
       );
-      _loadOrders();
     } catch (e) {
       print('Error accept order: $e');
       ScaffoldMessenger.of(context).showSnackBar(
@@ -138,14 +127,15 @@ class _OrdersScreenState extends State<OrdersScreen> {
                       onPressed: () async {
                         Navigator.pop(context);
                         try {
-                          await _api.rejectOrder(id);
+                          final adminProvider = Provider.of<AdminProvider>(context, listen: false);
+                          await adminProvider.rejectOrder(id);
+                          
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
                               content: Text('Order berhasil ditolak'),
                               backgroundColor: Color(0xFF4CAF50),
                             ),
                           );
-                          _loadOrders();
                         } catch (e) {
                           print('Error reject order: $e');
                           ScaffoldMessenger.of(context).showSnackBar(
@@ -184,9 +174,9 @@ class _OrdersScreenState extends State<OrdersScreen> {
     );
   }
 
-  List<OrderModel> get _filteredOrders {
-    if (_selectedFilter == OrderStatus.pending) return _orders;
-    return _orders.where((order) => order.status == _selectedFilter).toList();
+  List<OrderModel> _getFilteredOrders(List<OrderModel> orders) {
+    if (_selectedFilter == OrderStatus.pending) return orders;
+    return orders.where((order) => order.status == _selectedFilter).toList();
   }
 
   Widget _buildEmptyState() {
@@ -240,7 +230,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
     );
   }
 
-  Widget _buildErrorState() {
+  Widget _buildErrorState(String? error) {
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24.0),
@@ -280,7 +270,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 32.0),
               child: Text(
-                _error!,
+                error ?? 'Gagal memuat data',
                 style: TextStyle(
                   fontSize: 14,
                   color: Color(0xFFB0B0B0),
@@ -446,7 +436,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
                     ),
                     SizedBox(width: 6),
                     Text(
-                      'Customer ID: ${order.userId}',
+                      'Customer: ${order.userId.substring(0, 8)}...',
                       style: TextStyle(
                         fontSize: 14,
                         color: Color(0xFFB0B0B0),
@@ -681,16 +671,18 @@ class _OrdersScreenState extends State<OrdersScreen> {
     );
   }
 
-  Widget _buildContent() {
-    if (_loading) {
+  Widget _buildContent(AdminProvider adminProvider) {
+    if (adminProvider.isLoading) {
       return _buildLoadingState();
     }
     
-    if (_error != null) {
-      return _buildErrorState();
+    if (adminProvider.error != null) {
+      return _buildErrorState(adminProvider.error);
     }
     
-    if (_filteredOrders.isEmpty) {
+    final filteredOrders = _getFilteredOrders(adminProvider.orders);
+    
+    if (filteredOrders.isEmpty) {
       return _buildEmptyState();
     }
     
@@ -700,9 +692,9 @@ class _OrdersScreenState extends State<OrdersScreen> {
       backgroundColor: Color(0xFF121212),
       child: ListView.builder(
         padding: EdgeInsets.all(16),
-        itemCount: _filteredOrders.length,
+        itemCount: filteredOrders.length,
         itemBuilder: (context, index) {
-          return _buildOrderCard(_filteredOrders[index]);
+          return _buildOrderCard(filteredOrders[index]);
         },
       ),
     );
@@ -710,6 +702,8 @@ class _OrdersScreenState extends State<OrdersScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final adminProvider = Provider.of<AdminProvider>(context);
+    
     return Scaffold(
       backgroundColor: Color(0xFF121212), // Dark background
       appBar: AppBar(
@@ -793,15 +787,14 @@ class _OrdersScreenState extends State<OrdersScreen> {
             ),
           ),
         ],
-        bottom: _loading
+        bottom: adminProvider.isLoading
             ? PreferredSize(
                 preferredSize: Size.fromHeight(2),
                 child: Container(
                   height: 2,
-                  color: Color(0xFF2D2D3D),
                   child: LinearProgressIndicator(
-                    color: Color(0xFF2196F3),
                     backgroundColor: Colors.transparent,
+                    valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF2196F3)),
                   ),
                 ),
               )
@@ -809,15 +802,12 @@ class _OrdersScreenState extends State<OrdersScreen> {
       ),
       body: Column(
         children: [
-          // Filter tabs selalu ditampilkan
           _buildFilterTabs(),
-          
-          // Content dengan Expanded agar filter tetap ada
           Expanded(
-            child: _buildContent(),
+            child: _buildContent(adminProvider),
           ),
         ],
       ),
     );
   }
-}
+}

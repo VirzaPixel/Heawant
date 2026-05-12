@@ -1,15 +1,13 @@
-import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../data/models/chat_model.dart';
-import '../data/services/api_service.dart';
 import '../providers/auth_provider.dart';
 import 'package:provider/provider.dart';
-import 'dart:math';
+import '../services/cloudinary_service.dart';
 
 class ChatProvider with ChangeNotifier {
-  final ApiService _apiService = ApiService();
+  final _supabase = Supabase.instance.client;
 
   // State untuk user side
   List<ChatMessage> _userMessages = [];
@@ -23,10 +21,15 @@ class ChatProvider with ChangeNotifier {
   bool _adminLoading = false;
   bool _adminSending = false;
 
-  // Current user ID (dari auth provider)
-  int? _currentUserId;
-  // Admin ID (hardcode untuk development)
-  static const int adminId = 1;
+  // Current user ID
+  String? _currentUserId;
+  // Admin ID (This should probably be the real admin UUID from Supabase)
+  // For now, let's assume we can find admin by role in profiles
+  // Removed fallbackAdminId - must have valid admin from database
+
+  // Realtime subscription
+  RealtimeChannel? _userChatSubscription;
+  RealtimeChannel? _adminChatSubscription;
 
   // Getters
   List<ChatMessage> get userMessages => _userMessages;
@@ -37,89 +40,85 @@ class ChatProvider with ChangeNotifier {
   bool get userSending => _userSending;
   bool get adminSending => _adminSending;
   int? get currentOrderId => _currentOrderId;
-  int? get currentUserId => _currentUserId;
-  int get adminIdConst => adminId;
+  String? get currentUserId => _currentUserId;
+  String? get adminIdConst => null; // Tidak ada fallback, harus query dari database
 
-  // Set current user ID dari auth provider
-  void setCurrentUserId(int userId) {
-    _currentUserId = userId;
-    print('✅ ChatProvider: Set currentUserId to $userId');
-    notifyListeners();
+  @override
+  void dispose() {
+    _userChatSubscription?.unsubscribe();
+    _adminChatSubscription?.unsubscribe();
+    super.dispose();
   }
 
   // ====================== USER SIDE METHODS ======================
 
-  Future<void> loadUserChats(
-      {int? orderId, required BuildContext context}) async {
+  Future<void> loadUserChats({int? orderId, required BuildContext context}) async {
     try {
-      print('🔍 [ChatProvider] loadUserChats START');
-      print('🔍 Order ID: $orderId');
-
-      // 1. Dapatkan user ID dari AuthProvider
+      print('🔍 [ChatProvider] loadUserChats (Supabase)');
+      
       final authProvider = Provider.of<AuthProvider>(context, listen: false);
-
-      print('🔍 AuthProvider user: ${authProvider.user?.toJson()}');
-      print('🔍 AuthProvider isAuthenticated: ${authProvider.isAuthenticated}');
-      print('🔍 AuthProvider user ID: ${authProvider.user?.id}');
-
       if (authProvider.user == null) {
-        print('❌ ERROR: AuthProvider user is null');
         throw Exception('Silakan login terlebih dahulu');
       }
+      _currentUserId = authProvider.user!.id;
 
-      if (authProvider.user!.id == 0) {
-        print('⚠️ WARNING: User ID is 0, checking SharedPreferences...');
-        await _getUserIdFromSharedPreferences();
-      } else {
-        _currentUserId = authProvider.user!.id;
-      }
-
-      print('✅ Final currentUserId: $_currentUserId');
-
-      if (_currentUserId == null || _currentUserId == 0) {
-        throw Exception('User ID tidak valid. Silakan login ulang.');
-      }
-
-      // 2. Load chats
       _userLoading = true;
+      _currentOrderId = orderId;
       notifyListeners();
 
-      _currentOrderId = orderId;
-      final orderIdParam = orderId ?? 0;
-
-      print(
-          '📥 Loading chats for order: $orderIdParam, userId: $_currentUserId');
-
-      final messages = await _apiService.getUserChats(
-        orderId: orderIdParam,
-        currentUserId: _currentUserId!,
-      );
-
-      print('✅ Successfully loaded ${messages.length} messages');
-
-      // Debug each message
-      for (var msg in messages) {
-        print(
-            '📝 Message ${msg.id}: sender=${msg.senderId}, isMe=${msg.isMe}, text="${msg.message.substring(0, min(msg.message.length, 30))}..."');
+      // Fetch messages from Supabase
+      var query = _supabase.from('chats').select();
+      
+      // Filter by sender or receiver being the current user
+      // AND receiver or sender being admin (or just all chats involving the user)
+      query = query.or('sender_id.eq.$_currentUserId,receiver_id.eq.$_currentUserId');
+      
+      if (orderId != null) {
+        query = query.eq('order_id', orderId);
       }
 
-      _userMessages = messages;
+      final List<dynamic> data = await query.order('created_at', ascending: true);
+      
+      _userMessages = data.map((json) => ChatMessage.fromJson(json, _currentUserId!)).toList();
       _userLoading = false;
       notifyListeners();
 
-      print('🔍 [ChatProvider] loadUserChats COMPLETE');
+      // Setup Realtime
+      _setupUserRealtime(orderId);
+
     } catch (e) {
       print('❌ ERROR in loadUserChats: $e');
       _userLoading = false;
       notifyListeners();
-
-      if (e.toString().contains('UNAUTHORIZED')) {
-        final authProvider = Provider.of<AuthProvider>(context, listen: false);
-        await authProvider.logoutSilently();
-      }
-
       rethrow;
     }
+  }
+
+  void _setupUserRealtime(int? orderId) {
+    _userChatSubscription?.unsubscribe();
+    
+    _userChatSubscription = _supabase
+        .channel('public:chats:user:$_currentUserId')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.insert,
+          schema: 'public',
+          table: 'chats',
+          callback: (payload) {
+            final newRecord = payload.newRecord;
+            if ((newRecord['sender_id'] == _currentUserId || newRecord['receiver_id'] == _currentUserId) &&
+                (orderId == null || newRecord['order_id'] == orderId)) {
+              
+              final newMessage = ChatMessage.fromJson(newRecord, _currentUserId!);
+              
+              // Only add if not already in list (avoid duplicates from optimistic UI)
+              if (!_userMessages.any((m) => m.id == newMessage.id)) {
+                _userMessages.add(newMessage);
+                notifyListeners();
+              }
+            }
+          },
+        )
+        .subscribe();
   }
 
   Future<void> sendUserMessage(String message,
@@ -127,7 +126,7 @@ class ChatProvider with ChangeNotifier {
       String? imagePath,
       Uint8List? imageBytes,
       String? fileName}) async {
-    if (_currentUserId == null || _currentUserId == 0) {
+    if (_currentUserId == null) {
       throw Exception('User ID tidak ditemukan');
     }
 
@@ -135,42 +134,50 @@ class ChatProvider with ChangeNotifier {
       _userSending = true;
       notifyListeners();
 
-      print('📤 [ChatProvider] Sending user message');
+      print('📤 [ChatProvider] Sending user message to Supabase');
 
-      // Add temporary message
-      final tempMessage = ChatMessage(
-        id: DateTime.now().millisecondsSinceEpoch,
-        orderId: orderId,
-        senderId: _currentUserId!,
-        receiverId: adminId,
-        message: message,
-        isRead: false,
-        createdAt: DateTime.now(),
-        isMe: true,
-        imageUrl: imagePath, // Use local path temporarily (Mobile)
-        imageBytes: imageBytes, // Use bytes temporarily (Web)
-      );
+      String? imageUrl;
+      if (imageBytes != null) {
+        // Validasi ukuran file (max 5MB)
+        if (!CloudinaryService.validateFileSize(imageBytes, null)) {
+          throw Exception(CloudinaryService.getFileSizeError(imageBytes));
+        }
+        
+        try {
+          // Upload ke Cloudinary
+          imageUrl = await CloudinaryService.uploadImage(
+            imageBytes,
+            folder: 'heawant_chat_file',
+            fileName: fileName,
+          );
+        } catch (uploadError) {
+          print('⚠️ Cloudinary upload failed: $uploadError');
+          // Continue without image if upload fails
+          imageUrl = null;
+        }
+      }
 
-      _userMessages.add(tempMessage);
-      notifyListeners();
+      // Get Admin ID (for now we target a specific admin or the first admin found)
+      // Ideally, there's a better way to route this
+      final adminProfile = await _supabase.from('profiles').select('id').eq('role', 'admin').limit(1).maybeSingle();
+      final targetAdminId = adminProfile?['id'];
 
-      // Send to server
-      await _apiService.sendUserMessage(
-        message: message,
-        orderId: orderId,
-        imagePath: imagePath,
-        imageBytes: imageBytes,
-        fileName: fileName,
-      );
+      if (targetAdminId == null) {
+        throw Exception('Admin tidak ditemukan. Silakan hubungi administrator.');
+      }
 
-      print('✅ Message sent successfully');
+      await _supabase.from('chats').insert({
+        'sender_id': _currentUserId,
+        'receiver_id': targetAdminId,
+        'order_id': orderId,
+        'message': message,
+        'image_url': imageUrl,
+        'is_read': false,
+      });
 
       _userSending = false;
       notifyListeners();
     } catch (e) {
-      // Remove temporary message if failed
-      _userMessages.removeWhere(
-          (msg) => msg.id == DateTime.now().millisecondsSinceEpoch);
       print('❌ ERROR sending message: $e');
       _userSending = false;
       notifyListeners();
@@ -182,15 +189,24 @@ class ChatProvider with ChangeNotifier {
 
   Future<void> loadChatUsers(BuildContext context) async {
     try {
-      print('👥 [ChatProvider] Loading chat users...');
+      print('👥 [ChatProvider] Loading chat users (Supabase)...');
 
       _adminLoading = true;
       notifyListeners();
 
-      final users = await _apiService.getChatUsers();
-      _chatUsers = users;
+      // In Supabase, we can list distinct users who have sent messages or had profiles
+      // For simplicity, let's load all profiles with role 'user'
+      final List<dynamic> profiles = await _supabase
+          .from('profiles')
+          .select()
+          .eq('role', 'user')
+          .order('name');
 
-      print('✅ Loaded ${users.length} chat users');
+      _chatUsers = profiles.map((p) => ChatUser(
+        userId: p['id'],
+        userName: p['name'] ?? 'User',
+        userEmail: p['email'] ?? '',
+      )).toList();
 
       _adminLoading = false;
       notifyListeners();
@@ -198,57 +214,41 @@ class ChatProvider with ChangeNotifier {
       print('❌ ERROR loading chat users: $e');
       _adminLoading = false;
       notifyListeners();
-
-      if (e.toString().contains('UNAUTHORIZED')) {
-        final authProvider = Provider.of<AuthProvider>(context, listen: false);
-        await authProvider.logoutSilently();
-      }
-
       rethrow;
     }
   }
 
-  Future<void> loadAdminUserChats(int userId,
+  Future<void> loadAdminUserChats(String userId,
       {int? orderId, required BuildContext context}) async {
     try {
-      print('💬 [ChatProvider] loadAdminUserChats START');
-      print('💬 Target User ID: $userId');
-      print('💬 Order ID: $orderId');
-
-      // Verify admin access
+      print('💬 [ChatProvider] loadAdminUserChats (Supabase) for $userId');
+      
       final authProvider = Provider.of<AuthProvider>(context, listen: false);
-      print('💬 Current user role: ${authProvider.user?.role}');
-      print('💬 Is admin: ${authProvider.isAdmin}');
-
       if (!authProvider.isAdmin) {
-        throw Exception(
-            'Akses ditolak. Hanya admin yang bisa mengakses chat user.');
+        throw Exception('Akses ditolak.');
       }
+      _currentUserId = authProvider.user!.id;
 
       _adminLoading = true;
       notifyListeners();
 
-      print('💬 Fetching messages from API...');
-
-      final messages = await _apiService.getAdminUserChats(
-        userId: userId,
-        orderId: orderId,
-        currentAdminId: adminId,
-      );
-
-      print('✅ Loaded ${messages.length} messages for user $userId');
-
-      // Debug messages
-      for (var msg in messages) {
-        print(
-            '💬 Message ${msg.id}: sender=${msg.senderId}, isMe=${msg.isMe}, order=${msg.orderId}');
+      var query = _supabase.from('chats').select();
+      
+      // Filter for conversation between admin and this user
+      query = query.or('sender_id.eq.$userId,receiver_id.eq.$userId');
+      
+      if (orderId != null) {
+        query = query.eq('order_id', orderId);
       }
 
-      _adminMessages = messages;
+      final List<dynamic> data = await query.order('created_at', ascending: true);
+
+      _adminMessages = data.map((json) => ChatMessage.fromJson(json, _currentUserId!)).toList();
       _adminLoading = false;
       notifyListeners();
 
-      print('💬 [ChatProvider] loadAdminUserChats COMPLETE');
+      _setupAdminRealtime(userId, orderId);
+
     } catch (e) {
       print('❌ ERROR in loadAdminUserChats: $e');
       _adminLoading = false;
@@ -257,7 +257,33 @@ class ChatProvider with ChangeNotifier {
     }
   }
 
-  Future<void> sendAdminReply(int userId, String message,
+  void _setupAdminRealtime(String userId, int? orderId) {
+    _adminChatSubscription?.unsubscribe();
+    
+    _adminChatSubscription = _supabase
+        .channel('public:chats:admin:$userId')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.insert,
+          schema: 'public',
+          table: 'chats',
+          callback: (payload) {
+            final newRecord = payload.newRecord;
+            if ((newRecord['sender_id'] == userId || newRecord['receiver_id'] == userId) &&
+                (orderId == null || newRecord['order_id'] == orderId)) {
+              
+              final newMessage = ChatMessage.fromJson(newRecord, _currentUserId!);
+              
+              if (!_adminMessages.any((m) => m.id == newMessage.id)) {
+                _adminMessages.add(newMessage);
+                notifyListeners();
+              }
+            }
+          },
+        )
+        .subscribe();
+  }
+
+  Future<void> sendAdminReply(String userId, String message,
       {int? orderId,
       String? imagePath,
       Uint8List? imageBytes,
@@ -266,43 +292,40 @@ class ChatProvider with ChangeNotifier {
       _adminSending = true;
       notifyListeners();
 
-      print('📤 [ChatProvider] Sending admin reply');
+      print('📤 [ChatProvider] Sending admin reply (Supabase)');
 
-      // Add temporary message
-      final tempMessage = ChatMessage(
-        id: DateTime.now().millisecondsSinceEpoch,
-        orderId: orderId,
-        senderId: adminId,
-        receiverId: userId,
-        message: message,
-        isRead: false,
-        createdAt: DateTime.now(),
-        isMe: true,
-        imageUrl: imagePath, // Use local path temporarily (Mobile)
-        imageBytes: imageBytes, // Use bytes temporarily (Web)
-      );
+      String? imageUrl;
+      // Image upload ke Cloudinary dengan limit 5MB
+      if (imageBytes != null) {
+        // Validasi ukuran file (max 5MB)
+        if (!CloudinaryService.validateFileSize(imageBytes, null)) {
+          throw Exception(CloudinaryService.getFileSizeError(imageBytes));
+        }
+        
+        try {
+          imageUrl = await CloudinaryService.uploadImage(
+            imageBytes,
+            folder: 'chat_images',
+            fileName: fileName,
+          );
+        } catch (uploadError) {
+          print('⚠️ Cloudinary upload failed: $uploadError');
+          imageUrl = null;
+        }
+      }
 
-      _adminMessages.add(tempMessage);
-      notifyListeners();
-
-      // Send to server
-      await _apiService.sendAdminReply(
-        userId: userId,
-        message: message,
-        orderId: orderId,
-        imagePath: imagePath,
-        imageBytes: imageBytes,
-        fileName: fileName,
-      );
-
-      print('✅ Admin reply sent successfully');
+      await _supabase.from('chats').insert({
+        'sender_id': _currentUserId,
+        'receiver_id': userId,
+        'order_id': orderId,
+        'message': message,
+        'image_url': imageUrl,
+        'is_read': false,
+      });
 
       _adminSending = false;
       notifyListeners();
     } catch (e) {
-      // Remove temporary message
-      _adminMessages.removeWhere(
-          (msg) => msg.id == DateTime.now().millisecondsSinceEpoch);
       print('❌ ERROR sending admin reply: $e');
       _adminSending = false;
       notifyListeners();
@@ -312,43 +335,16 @@ class ChatProvider with ChangeNotifier {
 
   // ====================== HELPER METHODS ======================
 
-  Future<void> _getUserIdFromSharedPreferences() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final userJson = prefs.getString('user');
-
-      if (userJson != null && userJson.isNotEmpty) {
-        final userData = json.decode(userJson) as Map<String, dynamic>;
-        final userId = userData['id'];
-
-        if (userId != null && userId > 0) {
-          _currentUserId = userId as int;
-          print('🔄 Got userId from SharedPreferences: $_currentUserId');
-          return;
-        }
-      }
-
-      final token = prefs.getString('token');
-      if (token != null) {
-        print('🔄 Token exists but no user data');
-      }
-    } catch (e) {
-      print('🔄 ERROR getting userId from SharedPreferences: $e');
-    }
-  }
-
   void clearAdminMessages() {
     _adminMessages.clear();
+    _adminChatSubscription?.unsubscribe();
     notifyListeners();
   }
 
   void clearUserMessages() {
     _userMessages.clear();
+    _userChatSubscription?.unsubscribe();
     notifyListeners();
-  }
-
-  bool isCurrentUserAdmin() {
-    return _currentUserId == adminId;
   }
 
   String formatTime(DateTime dateTime) {
@@ -364,15 +360,5 @@ class ChatProvider with ChangeNotifier {
       return '${dateTime.day}/${dateTime.month}/${dateTime.year}';
     }
   }
-
-  // Debug method
-  void printDebugInfo() {
-    print('=== CHAT PROVIDER DEBUG ===');
-    print('Current User ID: $_currentUserId');
-    print('Admin ID: $adminId');
-    print('User Messages: ${_userMessages.length}');
-    print('Admin Messages: ${_adminMessages.length}');
-    print('Chat Users: ${_chatUsers.length}');
-    print('===========================');
-  }
 }
+

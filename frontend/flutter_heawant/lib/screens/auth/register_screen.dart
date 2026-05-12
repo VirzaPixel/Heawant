@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
-import 'ktp_verification_screen.dart';
+import 'package:provider/provider.dart';
+import 'email_verification_screen.dart';
 import '../home/home_screen.dart';
+import '../../providers/auth_provider.dart';
 
 class RegisterScreen extends StatefulWidget {
   @override
@@ -31,37 +33,58 @@ class _RegisterScreenState extends State<RegisterScreen> {
       if (_passwordController.text != _confirmPasswordController.text) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(
+            content: const Text(
               'Password tidak sama',
               style: TextStyle(fontFamily: 'Poppins'),
             ),
             backgroundColor: Theme.of(context).colorScheme.error,
             behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           ),
         );
         return;
       }
 
-      setState(() {
-        _isSubmitting = false;
-      });
+      setState(() => _isSubmitting = true);
 
-      // Arahkan ke layar verifikasi KTP dengan membawa data pendaftaran
-      Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (context) => KtpVerificationScreen(
-            registrationData: {
-              'name': _nameController.text.trim(),
-              'email': _emailController.text.trim(),
-              'password': _passwordController.text.trim(),
-            },
+      try {
+        final authProvider = context.read<AuthProvider>();
+        await authProvider.register(
+          _nameController.text.trim(),
+          _emailController.text.trim(),
+          _passwordController.text.trim(),
+        );
+
+        if (!mounted) return;
+
+        // Navigasi ke layar verifikasi OTP email
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => EmailVerificationScreen(
+              email: _emailController.text.trim(),
+              name: _nameController.text.trim(),
+            ),
           ),
-        ),
-      );
+        );
+      } catch (e) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              e.toString().replaceAll('Exception: ', ''),
+              style: const TextStyle(fontFamily: 'Poppins'),
+            ),
+            backgroundColor: Theme.of(context).colorScheme.error,
+            behavior: SnackBarBehavior.floating,
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          ),
+        );
+      } finally {
+        if (mounted) setState(() => _isSubmitting = false);
+      }
     }
   }
 

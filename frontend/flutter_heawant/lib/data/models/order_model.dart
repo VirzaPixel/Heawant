@@ -30,7 +30,7 @@ class OrderItem {
       orderId: json['OrderID'] ?? json['order_id'] ?? json['orderId'] ?? 0,
       animalId: json['AnimalID'] ?? json['animal_id'] ?? json['animalId'] ?? 0,
       quantity: json['Quantity'] ?? json['quantity'] ?? 1,
-      animal: AnimalModel.fromJson(json['Animal'] ?? json['animal'] ?? {}),
+      animal: AnimalModel.fromJson(json['Animal'] ?? json['animal'] ?? json['animals'] ?? {}),
     );
   }
 
@@ -47,7 +47,7 @@ class OrderItem {
 
 class OrderModel {
   final int id;
-  final int userId;
+  final String userId;
   final OrderStatus status;
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -102,12 +102,15 @@ class OrderModel {
 
     return OrderModel(
       id: json['ID'] ?? json['id'] ?? 0,
-      userId: json['UserID'] ?? json['user_id'] ?? json['userId'] ?? 0,
+      userId: (json['UserID'] ?? json['user_id'] ?? json['userId'] ?? '').toString(),
       status: parseStatus(json['Status'] ?? json['status'] ?? 'pending'),
       createdAt: parseDate(json['CreatedAt'] ?? json['created_at'] ?? json['createdAt']),
       updatedAt: parseDate(json['UpdatedAt'] ?? json['updated_at'] ?? json['updatedAt']),
       orderItems: parseOrderItems(json['OrderItems'] ?? json['order_items'] ?? json['items'] ?? []),
-      totalAmount: (json['TotalAmount'] ?? json['total_amount'] ?? json['totalAmount'] ?? 0.0).toDouble(),
+      totalAmount: (json['TotalAmount'] ?? json['total_amount'] ?? json['totalAmount'] ?? 0.0).toDouble() > 0 
+          ? (json['TotalAmount'] ?? json['total_amount'] ?? json['totalAmount'] ?? 0.0).toDouble() 
+          : parseOrderItems(json['OrderItems'] ?? json['order_items'] ?? json['items'] ?? [])
+              .fold(0.0, (sum, item) => sum + (item.animal.price * item.quantity)),
     );
   }
 
@@ -124,10 +127,9 @@ class OrderModel {
     };
   }
 
-  // TAMBAH METHOD INI:
   OrderModel copyWith({
     int? id,
-    int? userId,
+    String? userId,
     OrderStatus? status,
     DateTime? createdAt,
     DateTime? updatedAt,

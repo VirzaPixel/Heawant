@@ -146,7 +146,15 @@ class _UserChatScreenState extends State<UserChatScreen> {
       await Future.delayed(Duration(milliseconds: 500));
       await _loadChats();
     } catch (e) {
-      _showErrorSnackBar('Gagal mengirim pesan: $e');
+      String errorMsg = e.toString();
+      if (errorMsg.contains('cloud_name is disabled')) {
+        errorMsg = 'Cloudinary belum aktif. Verifikasi email atau hubungi support Cloudinary.';
+      } else if (errorMsg.contains('401')) {
+        errorMsg = 'Upload gagal: Periksa CLOUDINARY_CLOUD_NAME dan CLOUDINARY_UPLOAD_PRESET di .env';
+      } else if (errorMsg.contains('Ukuran file')) {
+        errorMsg = e.toString(); // Gunakan pesan asli untuk ukuran file
+      }
+      _showErrorSnackBar(errorMsg);
     } finally {
       if (mounted) {
         setState(() {
@@ -271,35 +279,58 @@ class _UserChatScreenState extends State<UserChatScreen> {
                           padding: const EdgeInsets.only(bottom: 4),
                           child: ClipRRect(
                             borderRadius: BorderRadius.circular(8),
-                            child: message.imageUrl!.startsWith('http') ||
-                                    message.imageUrl!.startsWith('/')
-                                ? CachedNetworkImage(
-                                    imageUrl: message.imageUrl!
-                                            .startsWith('http')
-                                        ? message.imageUrl!
-                                        : '${AppConstants.baseUrl}${message.imageUrl}',
-                                    placeholder: (context, url) => Container(
-                                      width: 200,
-                                      height: 200,
-                                      color: Colors.grey[200],
-                                      child: Center(
-                                          child: CircularProgressIndicator()),
-                                    ),
-                                    errorWidget: (context, url, error) =>
-                                        Icon(Icons.error),
-                                    fit: BoxFit.cover,
-                                  )
-                                : (message.imageBytes != null
-                                    ? Image.memory(
-                                        message.imageBytes!,
-                                        fit: BoxFit.cover,
-                                      )
-                                    : Container(
-                                        color: Colors.grey[300],
-                                        height: 150,
+                            child: ConstrainedBox(
+                              constraints: BoxConstraints(
+                                maxWidth: MediaQuery.of(context).size.width * 0.6,
+                                maxHeight: 250,
+                              ),
+                              child: message.imageUrl!.startsWith('http') ||
+                                      message.imageUrl!.startsWith('/')
+                                  ? CachedNetworkImage(
+                                      imageUrl: message.imageUrl!
+                                              .startsWith('http')
+                                          ? message.imageUrl!
+                                          : '${AppConstants.baseUrl}${message.imageUrl}',
+                                      placeholder: (context, url) => Container(
+                                        width: 200,
+                                        height: 200,
+                                        color: Colors.grey[200],
                                         child: Center(
-                                            child: Icon(Icons.broken_image)),
-                                      )),
+                                            child: CircularProgressIndicator()),
+                                      ),
+                                      errorWidget: (context, url, error) {
+                                        print('❌ Error loading chat image: $error, URL: $url');
+                                        return Container(
+                                          color: Colors.grey[300],
+                                          height: 150,
+                                          width: 200,
+                                          child: Center(
+                                            child: Column(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                Icon(Icons.error, color: Colors.red),
+                                                SizedBox(height: 4),
+                                                Text('Gagal memuat', style: TextStyle(fontSize: 10)),
+                                              ],
+                                            ),
+                                          ),
+                                        );
+                                      },
+                                      fit: BoxFit.cover,
+                                    )
+                                  : (message.imageBytes != null
+                                      ? Image.memory(
+                                          message.imageBytes!,
+                                          fit: BoxFit.cover,
+                                        )
+                                      : Container(
+                                          color: Colors.grey[300],
+                                          height: 150,
+                                          width: 200,
+                                          child: Center(
+                                              child: Icon(Icons.broken_image)),
+                                        )),
+                            ),
                           ),
                         ),
                       if (message.message.isNotEmpty)

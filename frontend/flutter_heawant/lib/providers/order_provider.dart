@@ -1,10 +1,10 @@
 // lib/providers/order_provider.dart
 import 'package:flutter/material.dart';
-import '../data/services/api_service.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../data/models/order_model.dart';
 
 class OrderProvider extends ChangeNotifier {
-  final ApiService _apiService = ApiService();
+  final _supabase = Supabase.instance.client;
   
   List<OrderModel> _orders = [];
   Map<int, bool> _cancellingOrders = {};
@@ -26,9 +26,19 @@ class OrderProvider extends ChangeNotifier {
     });
     
     try {
-      _orders = await _apiService.getMyOrders();
+      final user = _supabase.auth.currentUser;
+      if (user == null) throw Exception('User not logged in');
+
+      final List<dynamic> response = await _supabase
+          .from('orders')
+          .select('*, order_items(*, animals(*))')
+          .eq('user_id', user.id)
+          .order('created_at', ascending: false);
+
+      _orders = response.map((data) => OrderModel.fromJson(data)).toList();
       _error = null;
     } catch (e) {
+      print('❌ Error loading orders: $e');
       _error = e.toString();
       _orders = [];
     } finally {
@@ -45,7 +55,10 @@ class OrderProvider extends ChangeNotifier {
     });
     
     try {
-      await _apiService.cancelOrder(orderId);
+      await _supabase
+          .from('orders')
+          .update({'status': 'cancelled'})
+          .eq('id', orderId);
       
       // Update local state
       final index = _orders.indexWhere((o) => o.id == orderId);
@@ -56,6 +69,7 @@ class OrderProvider extends ChangeNotifier {
       
       return true;
     } catch (e) {
+      print('❌ Error cancelling order: $e');
       return false;
     } finally {
       setState(() {
@@ -69,4 +83,4 @@ class OrderProvider extends ChangeNotifier {
     fn();
     notifyListeners();
   }
-}
+}

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../providers/auth_provider.dart';
-import '../../data/services/api_service.dart';
 import '../auth/login_screen.dart';
 import 'privacy_policy_screen.dart';
 import 'help_support_screen.dart';
@@ -14,7 +13,6 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
-  final ApiService _api = ApiService();
   Map<String, dynamic>? _profileData;
   bool _loading = false;
   String? _error;
@@ -62,7 +60,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       _nameController.text = authProvider.user?.name ?? '';
       _emailController.text = authProvider.user?.email ?? '';
     } catch (e) {
-      print('Error loading profile: $e');
+      print('❌ [Profile] Error loading profile: $e');
       if (e.toString().contains('UNAUTHORIZED')) {
         if (mounted) {
           Navigator.pushAndRemoveUntil(
@@ -77,9 +75,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
         });
       }
     } finally {
-      setState(() {
-        _loading = false;
-      });
+      if (mounted) {
+        setState(() {
+          _loading = false;
+        });
+      }
     }
   }
 
@@ -97,10 +97,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
     setState(() => _loading = true);
 
     try {
-      await _api.updateProfile(
+      final authProvider = Provider.of<AuthProvider>(context, listen: false);
+      await authProvider.updateProfile(
         _nameController.text.trim(),
         _emailController.text.trim(),
       );
+
+      if (authProvider.error != null) {
+        throw Exception(authProvider.error);
+      }
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -109,9 +114,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ),
       );
 
+      if (mounted) {
+        Navigator.pop(context); // Close dialog
+      }
       await _loadProfile(); // Reload data
     } catch (e) {
-      print('Error updating profile: $e');
+      print('❌ [Profile] Error updating profile: $e');
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Gagal memperbarui profil: $e'),
@@ -119,7 +127,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ),
       );
     } finally {
-      setState(() => _loading = false);
+      if (mounted) {
+        setState(() => _loading = false);
+      }
     }
   }
 

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../data/models/animal_model.dart';
-import '../../data/services/api_service.dart';
 import '../../providers/auth_provider.dart';
 import '../../core/constants/app_constants.dart';
 import '../home/home_screen.dart';
@@ -16,7 +16,7 @@ class AnimalDetailScreen extends StatefulWidget {
 }
 
 class _AnimalDetailScreenState extends State<AnimalDetailScreen> {
-  final ApiService _apiService = ApiService();
+  final _supabase = Supabase.instance.client;
   AnimalModel? _animal;
   bool _isLoading = true;
   String? _error;
@@ -35,15 +35,89 @@ class _AnimalDetailScreenState extends State<AnimalDetailScreen> {
     });
 
     try {
-      _animal = await _apiService.getAnimal(widget.animalId);
+      final response = await _supabase
+          .from('animals')
+          .select()
+          .eq('id', widget.animalId)
+          .single();
+          
+      _animal = AnimalModel.fromJson(response);
       _error = null;
     } catch (e) {
-      _error = 'Gagal memuat detail hewan: $e';
+      print('❌ Error loading animal: $e');
+      _error = 'Gagal memuat detail hewan';
       _animal = null;
     } finally {
       setState(() {
         _isLoading = false;
       });
+    }
+  }
+
+  Future<void> _processOrder() async {
+    if (_isOrdering || _animal == null) return;
+    
+    final user = _supabase.auth.currentUser;
+    if (user == null) {
+       Navigator.pushNamed(context, '/login');
+       return;
+    }
+
+    setState(() {
+      _isOrdering = true;
+    });
+    
+    try {
+      // Hitung total amount
+      final totalAmount = _animal!.price * _quantity;
+
+      // 1. Create Order dengan total_amount
+      final orderResponse = await _supabase
+          .from('orders')
+          .insert({
+            'user_id': user.id,
+            'status': 'pending',
+            'total_amount': totalAmount,
+          })
+          .select()
+          .single();
+      
+      final orderId = orderResponse['id'];
+
+      // 2. Create Order Items
+      await _supabase
+          .from('order_items')
+          .insert({
+            'order_id': orderId,
+            'animal_id': _animal!.id,
+            'quantity': _quantity,
+          });
+
+      // 3. Update Animal Stock (Optional, usually handled by backend/trigger)
+      
+      _showOrderSuccess();
+      await Future.delayed(Duration(milliseconds: 1500));
+      
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(builder: (context) => HomeScreen()),
+        (route) => false,
+      );
+      
+    } catch (e) {
+      print('❌ Error creating order: $e');
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Gagal membuat order: $e'),
+          backgroundColor: Theme.of(context).colorScheme.error,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isOrdering = false;
+        });
+      }
     }
   }
 
@@ -540,51 +614,6 @@ class _AnimalDetailScreenState extends State<AnimalDetailScreen> {
         duration: Duration(seconds: 3),
       ),
     );
-  }
-
-  Future<void> _processOrder() async {
-    if (_isOrdering || _animal == null) return;
-    
-    setState(() {
-      _isOrdering = true;
-    });
-    
-    try {
-      await _apiService.createOrder(
-        animalId: _animal!.id,
-        quantity: _quantity,
-      );
-      
-      // Tampilkan feedback sukses
-      _showOrderSuccess();
-      
-      // Tunggu snackbar muncul
-      await Future.delayed(Duration(milliseconds: 1500));
-      
-      // Navigasi ke HomeScreen dengan menghapus semua halaman sebelumnya
-      Navigator.pushAndRemoveUntil(
-        context,
-        MaterialPageRoute(builder: (context) => HomeScreen()),
-        (route) => false,
-      );
-      
-    } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Gagal membuat order: $e',
-            style: TextStyle(color: Theme.of(context).colorScheme.onError),
-          ),
-          backgroundColor: Theme.of(context).colorScheme.error,
-        ),
-      );
-    } finally {
-      if (mounted) {
-        setState(() {
-          _isOrdering = false;
-        });
-      }
-    }
   }
 
   @override

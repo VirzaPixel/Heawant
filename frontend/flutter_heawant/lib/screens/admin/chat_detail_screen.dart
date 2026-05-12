@@ -11,7 +11,7 @@ import '../../providers/chat_provider.dart';
 import '../../data/models/chat_model.dart';
 
 class AdminChatDetailScreen extends StatefulWidget {
-  final int userId;
+  final String userId;
   final String userName;
   final String userEmail;
   final int? orderId;
@@ -182,20 +182,14 @@ class _AdminChatDetailScreenState extends State<AdminChatDetailScreen> {
     );
   }
 
-  // ✅ PERBAIKAN: Deteksi admin berdasarkan senderRole ATAU senderId
   bool _isAdminMessage(ChatMessage message) {
-    // ✅ Admin ID = 1 (sesuai dengan login admin Anda)
-    const int adminId = 1;
-
-    // Cek berdasarkan:
-    // 1. senderRole == 'admin'
-    // 2. ATAU senderId == adminId (1)
-    final isAdmin =
-        message.senderRole == 'admin' || message.senderId == adminId;
-
-    // Debug log
-    print(
-        'Message ${message.id}: senderId=${message.senderId}, role=${message.senderRole}, isAdmin=$isAdmin → ${isAdmin ? "KANAN" : "KIRI"}');
+    // Admin is message with senderRole 'admin' 
+    // or if senderId matches our current user ID (if we are admin)
+    final chatProvider = Provider.of<ChatProvider>(context, listen: false);
+    
+    final isAdmin = message.senderRole == 'admin' || 
+                   message.senderId == chatProvider.adminIdConst ||
+                   message.senderId == chatProvider.currentUserId;
 
     return isAdmin;
   }
@@ -336,28 +330,50 @@ class _AdminChatDetailScreenState extends State<AdminChatDetailScreen> {
                           padding: const EdgeInsets.only(bottom: 4),
                           child: ClipRRect(
                             borderRadius: BorderRadius.circular(8),
-                            child: message.imageUrl!.startsWith('http') ||
-                                    message.imageUrl!.startsWith('/')
-                                ? CachedNetworkImage(
-                                    imageUrl: message.imageUrl!
-                                            .startsWith('http')
-                                        ? message.imageUrl!
-                                        : '${AppConstants.baseUrl}${message.imageUrl}',
-                                    placeholder: (context, url) => Container(
-                                      width: 200,
-                                      height: 200,
-                                      color: Colors.grey[200],
-                                      child: Center(
-                                          child: CircularProgressIndicator()),
+                            child: ConstrainedBox(
+                              constraints: BoxConstraints(
+                                maxWidth: MediaQuery.of(context).size.width * 0.6,
+                                maxHeight: 250,
+                              ),
+                              child: message.imageUrl!.startsWith('http') ||
+                                      message.imageUrl!.startsWith('/')
+                                  ? CachedNetworkImage(
+                                      imageUrl: message.imageUrl!
+                                              .startsWith('http')
+                                          ? message.imageUrl!
+                                          : '${AppConstants.baseUrl}${message.imageUrl}',
+                                      placeholder: (context, url) => Container(
+                                        width: 200,
+                                        height: 200,
+                                        color: Colors.grey[200],
+                                        child: Center(
+                                            child: CircularProgressIndicator()),
+                                      ),
+                                      errorWidget: (context, url, error) {
+                                        print('❌ Error loading admin chat image: $error, URL: $url');
+                                        return Container(
+                                          color: Colors.grey[300],
+                                          height: 150,
+                                          width: 200,
+                                          child: Center(
+                                            child: Column(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                Icon(Icons.error, color: Colors.red),
+                                                SizedBox(height: 4),
+                                                Text('Gagal memuat gambar', style: TextStyle(fontSize: 10)),
+                                              ],
+                                            ),
+                                          ),
+                                        );
+                                      },
+                                      fit: BoxFit.cover,
+                                    )
+                                  : Image.file(
+                                      File(message.imageUrl!),
+                                      fit: BoxFit.cover,
                                     ),
-                                    errorWidget: (context, url, error) =>
-                                        Icon(Icons.error),
-                                    fit: BoxFit.cover,
-                                  )
-                                : Image.file(
-                                    File(message.imageUrl!),
-                                    fit: BoxFit.cover,
-                                  ),
+                            ),
                           ),
                         ),
                       if (message.message.isNotEmpty)

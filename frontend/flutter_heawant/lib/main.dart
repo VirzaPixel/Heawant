@@ -11,13 +11,37 @@ import 'screens/splash_screen.dart';
 import 'l10n/app_localizations.dart';
 import 'providers/admin_provider.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'screens/auth/login_screen.dart';
 import 'screens/auth/register_screen.dart';
-import 'screens/auth/ktp_verification_screen.dart';
+import 'screens/auth/email_verification_screen.dart';
+import 'core/config/env_config.dart';
+import 'core/config/cloudinary_config.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  
+  // Load environment variables
   await dotenv.load(fileName: "assets/.env");
+
+  // Debug: Print env values
+  print('🔧 ENV loaded from assets/.env');
+  print('   SUPABASE_URL: ${dotenv.env['SUPABASE_URL']}');
+  print('   CLOUDINARY_CLOUD_NAME: ${dotenv.env['CLOUDINARY_CLOUD_NAME']}');
+  print('   CLOUDINARY_UPLOAD_PRESET: ${dotenv.env['CLOUDINARY_UPLOAD_PRESET']}');
+  
+  // Debug Cloudinary Config
+  CloudinaryConfig.debugPrint();
+
+  // Inisialisasi Supabase
+  if (EnvConfig.supabaseUrl.isEmpty || EnvConfig.supabaseAnonKey.isEmpty) {
+    print('⚠️ WARNING: Supabase URL or Anon Key is missing in .env');
+  }
+
+  await Supabase.initialize(
+    url: EnvConfig.supabaseUrl,
+    anonKey: EnvConfig.supabaseAnonKey,
+  );
 
   // Load preferences dari SharedPreferences
   final prefs = await SharedPreferences.getInstance();
@@ -78,7 +102,10 @@ class MyApp extends StatelessWidget {
           routes: {
             '/login': (context) => LoginScreen(),
             '/register': (context) => RegisterScreen(),
-            '/ktp-verification': (context) => const KtpVerificationScreen(),
+            '/verify-email': (context) => const EmailVerificationScreen(
+                  email: '',
+                  name: '',
+                ),
           },
         );
       },

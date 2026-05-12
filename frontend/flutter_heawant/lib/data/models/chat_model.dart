@@ -1,18 +1,18 @@
 import 'dart:typed_data';
 
 class ChatMessage {
-  int id;
-  int? orderId;
-  int senderId;
-  int receiverId;
-  String message;
-  bool isRead;
-  DateTime createdAt;
-  bool isMe;
-  String? senderName;
-  String? senderRole;
-  String? imageUrl; // TAMBAH INI
-  Uint8List? imageBytes; // Untuk display lokal sebelum upload
+  final int id;
+  final int? orderId;
+  final String senderId;
+  final String receiverId;
+  final String message;
+  final bool isRead;
+  final DateTime createdAt;
+  final bool isMe;
+  final String? senderName;
+  final String? senderRole;
+  final String? imageUrl;
+  final Uint8List? imageBytes;
 
   ChatMessage({
     required this.id,
@@ -29,26 +29,24 @@ class ChatMessage {
     this.imageBytes,
   });
 
-  factory ChatMessage.fromJson(Map<String, dynamic> json, int currentUserId) {
-    final senderId = json['sender_id'] ?? json['senderId'] ?? 0;
+  factory ChatMessage.fromJson(Map<String, dynamic> json, String currentUserId) {
+    final senderId = (json['sender_id'] ?? json['senderId'] ?? '').toString();
     final isMe = senderId == currentUserId;
 
-    // Ambil nama pengirim dari berbagai kemungkinan field
     final senderName = json['sender_name']?.toString() ??
         json['senderName']?.toString() ??
         json['name']?.toString() ??
-        (isMe ? 'Anda' : 'Admin'); // Default
+        (isMe ? 'Anda' : 'Admin');
 
-    // Ambil role pengirim
     final senderRole = json['sender_role']?.toString() ??
         json['role']?.toString() ??
-        (senderId == 7 ? 'admin' : 'user'); // Asumsi admin_id = 7
+        'user';
 
     return ChatMessage(
       id: json['id'] ?? 0,
       orderId: json['order_id'] ?? json['orderId'],
       senderId: senderId,
-      receiverId: json['receiver_id'] ?? json['receiverId'] ?? 0,
+      receiverId: (json['receiver_id'] ?? json['receiverId'] ?? '').toString(),
       message: json['message']?.toString() ?? '',
       isRead: json['is_read'] ?? json['isRead'] ?? false,
       createdAt: DateTime.parse(json['created_at']?.toString() ??
@@ -57,7 +55,7 @@ class ChatMessage {
       isMe: isMe,
       senderName: senderName,
       senderRole: senderRole,
-      imageUrl: json['image_url']?.toString(), // TAMBAH INI
+      imageUrl: json['image_url']?.toString(),
     );
   }
 
@@ -94,11 +92,11 @@ class ChatMessage {
 
 // Model untuk chat user (list di admin)
 class ChatUser {
-  int userId;
-  String userName;
-  String userEmail;
-  String? lastMessage;
-  int? unreadCount;
+  final String userId;
+  final String userName;
+  final String userEmail;
+  final String? lastMessage;
+  final int? unreadCount;
 
   ChatUser({
     required this.userId,
@@ -110,9 +108,9 @@ class ChatUser {
 
   factory ChatUser.fromJson(Map<String, dynamic> json) {
     return ChatUser(
-      userId: json['user_id'] ?? 0,
-      userName: json['user_name'] ?? '',
-      userEmail: json['user_email'] ?? '',
+      userId: (json['user_id'] ?? json['id'] ?? '').toString(),
+      userName: (json['user_name'] ?? json['name'] ?? '').toString(),
+      userEmail: (json['user_email'] ?? json['email'] ?? '').toString(),
       lastMessage: json['last_message'],
       unreadCount: json['unread_count'],
     );

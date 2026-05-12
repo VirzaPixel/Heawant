@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
-import '../../data/services/api_service.dart';
+import 'package:provider/provider.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../providers/admin_provider.dart';
 import '../../data/models/animal_model.dart';
 import '../admin/orders_screen.dart';
 import '../admin/chats_screen.dart';
@@ -15,7 +17,7 @@ class AnimalDetailScreen extends StatefulWidget {
 }
 
 class _AnimalDetailScreenState extends State<AnimalDetailScreen> {
-  final ApiService _api = ApiService();
+  final _supabase = Supabase.instance.client;
   AnimalModel? _animal;
   bool _loading = false;
   bool _isEditing = false;
@@ -58,11 +60,17 @@ class _AnimalDetailScreenState extends State<AnimalDetailScreen> {
   Future<void> _loadAnimal() async {
     setState(() => _loading = true);
     try {
-      final animal = await _api.getAnimal(widget.animalId);
+      final response = await _supabase
+          .from('animals')
+          .select()
+          .eq('id', widget.animalId)
+          .single();
+      
+      final animal = AnimalModel.fromJson(response);
       setState(() => _animal = animal);
       _fillForm(animal);
     } catch (e) {
-      print('Error load animal: $e');
+      print('❌ Error load animal: $e');
     }
     setState(() => _loading = false);
   }
@@ -103,7 +111,8 @@ class _AnimalDetailScreenState extends State<AnimalDetailScreen> {
     );
 
     try {
-      await _api.updateAnimal(widget.animalId, updatedAnimal);
+      final adminProvider = Provider.of<AdminProvider>(context, listen: false);
+      await adminProvider.updateAnimal(widget.animalId, updatedAnimal);
       await _loadAnimal();
       setState(() => _isEditing = false);
       
@@ -118,10 +127,10 @@ class _AnimalDetailScreenState extends State<AnimalDetailScreen> {
         ),
       );
     } catch (e) {
-      print('Error update animal: $e');
+      print('❌ Error update animal: $e');
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Gagal memperbarui data'),
+          content: Text('Gagal memperbarui data: $e'),
           backgroundColor: _errorColor,
           behavior: SnackBarBehavior.floating,
           shape: RoundedRectangleBorder(
@@ -212,7 +221,9 @@ class _AnimalDetailScreenState extends State<AnimalDetailScreen> {
                       onPressed: () async {
                         Navigator.pop(context);
                         try {
-                          await _api.deleteAnimal(widget.animalId);
+                          final adminProvider = Provider.of<AdminProvider>(context, listen: false);
+                          await adminProvider.deleteAnimal(widget.animalId);
+                          
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
                               content: Text('Hewan berhasil dihapus'),
@@ -225,10 +236,10 @@ class _AnimalDetailScreenState extends State<AnimalDetailScreen> {
                           );
                           Navigator.pop(context);
                         } catch (e) {
-                          print('Error delete: $e');
+                          print('❌ Error deleting animal: $e');
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
-                              content: Text('Gagal menghapus hewan'),
+                              content: Text('Gagal menghapus hewan: $e'),
                               backgroundColor: _errorColor,
                               behavior: SnackBarBehavior.floating,
                               shape: RoundedRectangleBorder(

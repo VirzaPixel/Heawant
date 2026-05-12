@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import '../../data/services/api_service.dart';
+import 'package:provider/provider.dart';
+import '../../providers/admin_provider.dart';
 import '../../data/models/animal_model.dart';
 
 class AddEditAnimalScreen extends StatefulWidget {
@@ -15,7 +16,6 @@ class AddEditAnimalScreen extends StatefulWidget {
 }
 
 class _AddEditAnimalScreenState extends State<AddEditAnimalScreen> {
-  final ApiService _api = ApiService();
   final _formKey = GlobalKey<FormState>();
   bool _saving = false;
 
@@ -86,8 +86,10 @@ class _AddEditAnimalScreenState extends State<AddEditAnimalScreen> {
     );
 
     try {
+      final adminProvider = Provider.of<AdminProvider>(context, listen: false);
+      
       if (widget.isEditMode) {
-        await _api.updateAnimal(animal.id, animal);
+        await adminProvider.updateAnimal(animal.id, animal);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Hewan berhasil diperbarui'),
@@ -99,7 +101,7 @@ class _AddEditAnimalScreenState extends State<AddEditAnimalScreen> {
           ),
         );
       } else {
-        await _api.createAnimal(animal);
+        await adminProvider.createAnimal(animal);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Hewan berhasil ditambahkan'),
@@ -114,10 +116,10 @@ class _AddEditAnimalScreenState extends State<AddEditAnimalScreen> {
       
       Navigator.pop(context, true);
     } catch (e) {
-      print('Error save animal: $e');
+      print('❌ Error save animal: $e');
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Gagal menyimpan data'),
+          content: Text('Gagal menyimpan data: $e'),
           backgroundColor: _errorColor,
           behavior: SnackBarBehavior.floating,
           shape: RoundedRectangleBorder(
@@ -125,9 +127,11 @@ class _AddEditAnimalScreenState extends State<AddEditAnimalScreen> {
           ),
         ),
       );
+    } finally {
+      if (mounted) {
+        setState(() => _saving = false);
+      }
     }
-    
-    setState(() => _saving = false);
   }
 
   Widget _buildFormField(

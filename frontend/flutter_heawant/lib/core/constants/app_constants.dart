@@ -1,8 +1,8 @@
-import 'package:flutter_dotenv/flutter_dotenv.dart';
+import '../config/env_config.dart';
 
 class AppConstants {
-  // API Base URL - GANTI DENGAN IP KOMPUTER ANDA 
-  static String baseUrl = dotenv.env['BASE_URL'] ?? '';
+  // Base URL dari Supabase
+  static String baseUrl = EnvConfig.supabaseUrl;
 
   // App Info
   static const String appName = 'HeaWant';

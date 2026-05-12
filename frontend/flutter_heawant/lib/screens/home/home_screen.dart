@@ -1,13 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../data/models/animal_model.dart';
-import '../../data/services/api_service.dart';
 import '../animals/animal_detail_screen.dart';
 import '../auth/login_screen.dart';
 import '../orders/orders_screen.dart';
 import '../profile/profile_screen.dart';
 import '../chat/user_chat_screen.dart';
-import '../admin/ktp_verification_list_screen.dart';
 import '../../providers/auth_provider.dart';
 import '../../core/constants/app_constants.dart';
 import 'payment_screen.dart';
@@ -20,7 +19,7 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  final ApiService _apiService = ApiService();
+  final _supabase = Supabase.instance.client;
   List<AnimalModel> _animals = [];
   bool _isLoading = true;
   String? _error;
@@ -38,9 +37,19 @@ class _HomeScreenState extends State<HomeScreen> {
     });
 
     try {
-      _animals = await _apiService.getAnimals();
+      final dynamic response = await _supabase
+          .from('animals')
+          .select()
+          .order('created_at', ascending: false);
+          
+      if (response == null) {
+        _animals = [];
+      } else {
+        _animals = (response as List<dynamic>).map((data) => AnimalModel.fromJson(data)).toList();
+      }
       _error = null;
     } catch (e) {
+      print('❌ Error loading animals: $e');
       _error = 'Gagal memuat data hewan';
       _animals = [];
     } finally {
@@ -530,54 +539,6 @@ class _HomeScreenState extends State<HomeScreen> {
                   if (authProvider.isAuthenticated)
                     Row(
                       children: [
-                        if (authProvider.isAdmin) ...[
-                          GestureDetector(
-                            onTap: () {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (context) =>
-                                      const KtpVerificationListScreen(),
-                                ),
-                              );
-                            },
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 12, vertical: 8),
-                              decoration: BoxDecoration(
-                                color: Colors.blueAccent.withOpacity(0.9),
-                                borderRadius: BorderRadius.circular(12),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: Colors.black.withOpacity(0.1),
-                                    blurRadius: 4,
-                                    offset: const Offset(0, 2),
-                                  ),
-                                ],
-                              ),
-                              child: const Row(
-                                children: [
-                                  Icon(
-                                    Icons.verified_user_rounded,
-                                    size: 18,
-                                    color: Colors.white,
-                                  ),
-                                  SizedBox(width: 6),
-                                  Text(
-                                    'Verifikasi',
-                                    style: TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.bold,
-                                      fontFamily: 'Poppins',
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                        ],
                         GestureDetector(
                           onTap: () {
                             Navigator.push(

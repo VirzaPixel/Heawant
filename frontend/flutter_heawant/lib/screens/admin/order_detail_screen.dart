@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import '../../data/services/api_service.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../data/models/order_model.dart';
 
 class OrderDetailScreen extends StatefulWidget {
@@ -18,7 +18,7 @@ class OrderDetailScreen extends StatefulWidget {
 }
 
 class _OrderDetailScreenState extends State<OrderDetailScreen> {
-  final ApiService _api = ApiService();
+  final _supabase = Supabase.instance.client;
   OrderModel? _order;
   bool _loading = false;
   bool _error = false;
@@ -55,20 +55,19 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     });
 
     try {
-      final order = await _api.getOrderDetail(widget.orderId, isAdmin: widget.isAdmin);
+      final response = await _supabase
+          .from('orders')
+          .select('*, order_items(*, animals(*))')
+          .eq('id', widget.orderId)
+          .single();
       
-      // Debug info
-      print('DEBUG: Order Items: ${order.orderItems.length}');
-      for (var item in order.orderItems) {
-        print('DEBUG: - ${item.animal.name}: ${item.quantity} x ${item.animal.price} = ${item.quantity * item.animal.price}');
-      }
-      print('DEBUG: Total Amount from API: ${order.totalAmount}');
+      final order = OrderModel.fromJson(response);
       
       setState(() {
         _order = order;
       });
     } catch (e) {
-      print('Error loading order detail: $e');
+      print('❌ Error loading order detail: $e');
       setState(() {
         _error = true;
         _errorMessage = e.toString();
@@ -94,7 +93,11 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
   Future<void> _acceptOrder() async {
     setState(() => _processingAction = true);
     try {
-      await _api.acceptOrder(widget.orderId);
+      await _supabase
+          .from('orders')
+          .update({'status': 'accepted'})
+          .eq('id', widget.orderId);
+
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Order berhasil diterima'),
@@ -107,7 +110,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
       );
       await _loadOrderDetail(); // Reload data
     } catch (e) {
-      print('Error accepting order: $e');
+      print('❌ Error accepting order: $e');
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Gagal menerima order: $e'),
@@ -125,7 +128,11 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
   Future<void> _rejectOrder() async {
     setState(() => _processingAction = true);
     try {
-      await _api.rejectOrder(widget.orderId);
+      await _supabase
+          .from('orders')
+          .update({'status': 'rejected'})
+          .eq('id', widget.orderId);
+
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Order berhasil ditolak'),
@@ -138,7 +145,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
       );
       await _loadOrderDetail(); // Reload data
     } catch (e) {
-      print('Error rejecting order: $e');
+      print('❌ Error rejecting order: $e');
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Gagal menolak order: $e'),

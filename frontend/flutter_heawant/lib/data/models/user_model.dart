@@ -1,5 +1,5 @@
 class UserModel {
-  final int id;
+  final String id;
   final String name;
   final String email;
   final String role;
@@ -18,21 +18,13 @@ class UserModel {
   });
 
   factory UserModel.fromJson(Map<String, dynamic> json) {
-    // Debug print
-    print('📦 UserModel.fromJson called with:');
-    print('   - id: ${json['id']}');
-    print('   - name: ${json['name']}');
-    print('   - email: ${json['email']}');
-    print('   - role: ${json['role']}');
-    print('   - role type: ${json['role']?.runtimeType}');
-
     return UserModel(
-      id: json['id'] ?? 0,
+      id: (json['id'] ?? json['ID'] ?? '').toString(),
       name: json['name']?.toString() ?? 'User',
       email: json['email']?.toString() ?? '',
       role: (json['role']?.toString() ?? 'user').toLowerCase().trim(),
       token: json['token'],
-      isVerified: json['is_verified'] ?? false,
+      isVerified: json['is_verified'] ?? json['is_verified'] ?? false,
       ktpUrl: json['ktp_url'],
     );
   }

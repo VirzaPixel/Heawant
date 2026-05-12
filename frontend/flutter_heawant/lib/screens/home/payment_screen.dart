@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 class PaymentScreen extends StatelessWidget {
-  final String gopayNumber = "08567442814";
+  final String gopayNumber = "99999999999";
 
   @override
   Widget build(BuildContext context) {
@@ -30,7 +30,7 @@ class PaymentScreen extends StatelessWidget {
             ),
             SizedBox(height: 12),
             Text(
-              'Silahkan melakukan pembayaran melalui Gopay',
+              'Silahkan melakukan pembayaran melalui KARLOU',
               style: TextStyle(
                 fontSize: 16,
                 color: Colors.grey[600],
@@ -64,12 +64,32 @@ class PaymentScreen extends StatelessWidget {
                       color: Colors.grey[100],
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child:
-                        Icon(Icons.qr_code_2, size: 200, color: Colors.black87),
+                    child: Image.asset(
+                      'assets/qr/image.png',
+                      fit: BoxFit.contain,
+                      errorBuilder: (context, error, stackTrace) {
+                        print('❌ Error loading QR: $error');
+                        return Center(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(Icons.broken_image,
+                                  size: 48, color: Colors.red[300]),
+                              SizedBox(height: 8),
+                              Text(
+                                'Gagal memuat QR',
+                                style: TextStyle(
+                                    color: Colors.red[300], fontSize: 12),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
                   ),
                   SizedBox(height: 16),
                   Text(
-                    'GOPAY QRIS',
+                    'QRIS',
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
                       color: Colors.blue[900],
@@ -91,7 +111,7 @@ class PaymentScreen extends StatelessWidget {
               child: Column(
                 children: [
                   Text(
-                    'Nomor Gopay:',
+                    'Nomor :',
                     style: TextStyle(
                       fontSize: 14,
                       color: Colors.grey[600],

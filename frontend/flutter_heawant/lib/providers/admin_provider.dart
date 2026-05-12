@@ -1,11 +1,11 @@
-// lib/providers/admin_provider.dart - HAPUS CHAT METHODS
+// lib/providers/admin_provider.dart
 import 'package:flutter/foundation.dart';
-import '../data/services/api_service.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../data/models/order_model.dart';
 import '../data/models/animal_model.dart';
 
 class AdminProvider extends ChangeNotifier {
-  final ApiService _apiService = ApiService();
+  final _supabase = Supabase.instance.client;
   
   List<OrderModel> _orders = [];
   List<AnimalModel> _animals = [];
@@ -24,9 +24,16 @@ class AdminProvider extends ChangeNotifier {
     notifyListeners();
     
     try {
-      _orders = await _apiService.getAdminOrders();
+      // Fetch orders with related items and animal data
+      final List<dynamic> response = await _supabase
+          .from('orders')
+          .select('*, order_items(*, animals(*))')
+          .order('created_at', ascending: false);
+          
+      _orders = response.map((data) => OrderModel.fromJson(data)).toList();
       _error = null;
     } catch (e) {
+      print('❌ Error fetching admin orders: $e');
       _error = e.toString();
       _orders = [];
     } finally {
@@ -40,7 +47,10 @@ class AdminProvider extends ChangeNotifier {
     notifyListeners();
     
     try {
-      await _apiService.acceptOrder(orderId);
+      await _supabase
+          .from('orders')
+          .update({'status': 'accepted'})
+          .eq('id', orderId);
       
       final index = _orders.indexWhere((order) => order.id == orderId);
       if (index != -1) {
@@ -62,7 +72,10 @@ class AdminProvider extends ChangeNotifier {
     notifyListeners();
     
     try {
-      await _apiService.rejectOrder(orderId);
+      await _supabase
+          .from('orders')
+          .update({'status': 'rejected'})
+          .eq('id', orderId);
       
       final index = _orders.indexWhere((order) => order.id == orderId);
       if (index != -1) {
@@ -85,9 +98,15 @@ class AdminProvider extends ChangeNotifier {
     notifyListeners();
     
     try {
-      _animals = await _apiService.getAnimals();
+      final List<dynamic> response = await _supabase
+          .from('animals')
+          .select()
+          .order('name');
+          
+      _animals = response.map((data) => AnimalModel.fromJson(data)).toList();
       _error = null;
     } catch (e) {
+      print('❌ Error fetching animals: $e');
       _error = e.toString();
       _animals = [];
       rethrow;
@@ -102,8 +121,24 @@ class AdminProvider extends ChangeNotifier {
     notifyListeners();
     
     try {
-      final createdAnimal = await _apiService.createAnimal(animal);
-      _animals.add(createdAnimal);
+      final response = await _supabase
+          .from('animals')
+          .insert({
+            'name': animal.name,
+            'type': animal.type,
+            'age': animal.age,
+            'color': animal.color,
+            'body': animal.body,
+            'weight': animal.weight,
+            'height': animal.height,
+            'price': animal.price,
+            'stock': animal.stock,
+            'image_url': animal.imageUrl,
+          })
+          .select()
+          .single();
+          
+      _animals.add(AnimalModel.fromJson(response));
       _error = null;
     } catch (e) {
       _error = e.toString();
@@ -119,11 +154,27 @@ class AdminProvider extends ChangeNotifier {
     notifyListeners();
     
     try {
-      final updatedAnimal = await _apiService.updateAnimal(id, animal);
+      final response = await _supabase
+          .from('animals')
+          .update({
+            'name': animal.name,
+            'type': animal.type,
+            'age': animal.age,
+            'color': animal.color,
+            'body': animal.body,
+            'weight': animal.weight,
+            'height': animal.height,
+            'price': animal.price,
+            'stock': animal.stock,
+            'image_url': animal.imageUrl,
+          })
+          .eq('id', id)
+          .select()
+          .single();
       
       final index = _animals.indexWhere((a) => a.id == id);
       if (index != -1) {
-        _animals[index] = updatedAnimal;
+        _animals[index] = AnimalModel.fromJson(response);
       }
       
       _error = null;
@@ -141,7 +192,11 @@ class AdminProvider extends ChangeNotifier {
     notifyListeners();
     
     try {
-      await _apiService.deleteAnimal(id);
+      await _supabase
+          .from('animals')
+          .delete()
+          .eq('id', id);
+          
       _animals.removeWhere((animal) => animal.id == id);
       _error = null;
     } catch (e) {

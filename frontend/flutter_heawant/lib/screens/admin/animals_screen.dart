@@ -1,13 +1,12 @@
 import 'package:flutter/material.dart';
-import '../../data/services/api_service.dart';
+import 'package:provider/provider.dart';
+import '../../providers/admin_provider.dart';
 import '../../data/models/animal_model.dart';
-import '../../core/constants/app_constants.dart';
 import 'animal_detail_screen.dart';
 import 'add_edit_animal_screen.dart';
 import '../admin/orders_screen.dart';
 import '../admin/profile_screen.dart';
 import '../admin/chats_screen.dart';
-import '../admin/ktp_verification_list_screen.dart';
 
 class AnimalsScreen extends StatefulWidget {
   const AnimalsScreen({Key? key}) : super(key: key);
@@ -17,17 +16,15 @@ class AnimalsScreen extends StatefulWidget {
 }
 
 class _AnimalsScreenState extends State<AnimalsScreen> {
-  final ApiService _api = ApiService();
-  List<AnimalModel> _animals = [];
-  bool _loading = false;
-  String? _error;
   int _selectedIndex = 0;
   final ScrollController _scrollController = ScrollController();
 
   @override
   void initState() {
     super.initState();
-    _loadAnimals();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _loadAnimals();
+    });
   }
 
   @override
@@ -37,18 +34,8 @@ class _AnimalsScreenState extends State<AnimalsScreen> {
   }
 
   Future<void> _loadAnimals() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
-    try {
-      final animals = await _api.getAnimals();
-      setState(() => _animals = animals);
-    } catch (e) {
-      print('Error: $e');
-      setState(() => _error = 'Gagal memuat data hewan');
-    }
-    setState(() => _loading = false);
+    final adminProvider = Provider.of<AdminProvider>(context, listen: false);
+    await adminProvider.fetchAnimals();
   }
 
   void _navigateToAddAnimal() {
@@ -140,7 +127,7 @@ class _AnimalsScreenState extends State<AnimalsScreen> {
     );
   }
 
-  Widget _buildErrorState() {
+  Widget _buildErrorState(String? error) {
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24.0),
@@ -180,7 +167,7 @@ class _AnimalsScreenState extends State<AnimalsScreen> {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 32.0),
               child: Text(
-                _error!,
+                error ?? 'Gagal memuat data',
                 style: TextStyle(
                   fontSize: 14,
                   color: Color(0xFFB0B0B0),
@@ -292,9 +279,7 @@ class _AnimalsScreenState extends State<AnimalsScreen> {
                       : ClipRRect(
                           borderRadius: BorderRadius.circular(12),
                           child: Image.network(
-                            animal.imageUrl!.startsWith('http')
-                                ? animal.imageUrl!
-                                : '${AppConstants.baseUrl}${animal.imageUrl!.startsWith('/') ? animal.imageUrl! : '/${animal.imageUrl!}'}',
+                            animal.imageUrl!,
                             width: 100,
                             height: 100,
                             fit: BoxFit.cover,
@@ -544,6 +529,8 @@ class _AnimalsScreenState extends State<AnimalsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final adminProvider = Provider.of<AdminProvider>(context);
+    
     return Scaffold(
       backgroundColor: Color(0xFF121212), // Dark background
       appBar: AppBar(
@@ -608,35 +595,6 @@ class _AnimalsScreenState extends State<AnimalsScreen> {
         ),
         actions: [
           Padding(
-            padding: EdgeInsets.only(right: 4),
-            child: IconButton(
-              icon: Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: Color(0xFF2D2D3D),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Center(
-                  child: Icon(
-                    Icons.verified_user_rounded,
-                    size: 22,
-                    color: Color(0xFF66BB6A), // Green for verification
-                  ),
-                ),
-              ),
-              onPressed: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => const KtpVerificationListScreen(),
-                  ),
-                );
-              },
-              tooltip: 'Verifikasi KTP',
-            ),
-          ),
-          Padding(
             padding: EdgeInsets.only(right: 8),
             child: IconButton(
               icon: Container(
@@ -659,25 +617,24 @@ class _AnimalsScreenState extends State<AnimalsScreen> {
             ),
           ),
         ],
-        bottom: _loading
+        bottom: adminProvider.isLoading
             ? PreferredSize(
                 preferredSize: Size.fromHeight(2),
                 child: Container(
                   height: 2,
-                  color: Color(0xFF2D2D3D),
                   child: LinearProgressIndicator(
-                    color: Color(0xFF2196F3),
                     backgroundColor: Colors.transparent,
+                    valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF2196F3)),
                   ),
                 ),
               )
             : null,
       ),
-      body: _loading
+      body: adminProvider.isLoading && adminProvider.animals.isEmpty
           ? _buildLoadingState()
-          : _error != null
-              ? _buildErrorState()
-              : _animals.isEmpty
+          : adminProvider.error != null
+              ? _buildErrorState(adminProvider.error)
+              : adminProvider.animals.isEmpty
                   ? _buildEmptyState()
                   : RefreshIndicator(
                       onRefresh: _loadAnimals,
@@ -686,9 +643,9 @@ class _AnimalsScreenState extends State<AnimalsScreen> {
                       child: ListView.builder(
                         controller: _scrollController,
                         padding: EdgeInsets.all(16),
-                        itemCount: _animals.length,
+                        itemCount: adminProvider.animals.length,
                         itemBuilder: (context, index) {
-                          return _buildAnimalCard(_animals[index]);
+                          return _buildAnimalCard(adminProvider.animals[index]);
                         },
                       ),
                     ),
